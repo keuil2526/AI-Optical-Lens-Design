@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>렌즈 수차 실험실</title>
+<style>
+:root {
+    --bg: #f6f5f1;
+    --panel: #ffffff;
+    --text: #1d1d1b;
+    --muted: #6b6a65;
+    --line: #dcdad3;
+    --accent: #2f6fd6;
+    --lens: rgba(120, 170, 230, 0.35);
+    --lens-edge: #3a6fb0;
+    --ray-low: #2f9e6e;
+    --ray-high: #d6452f;
+    --good: #23824f;
+    --bad: #c2382a;
+    --wl-f: #2f6fd6;
+    --wl-d: #c99a00;
+    --wl-c: #d6452f;
+    --off-axis: #8a4fd0;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #161714;
+        --panel: #1f201d;
+        --text: #ecebe6;
+        --muted: #9b9a93;
+        --line: #3a3a35;
+        --accent: #6aa0ff;
+        --lens: rgba(110, 160, 230, 0.25);
+        --lens-edge: #7fb0ec;
+        --ray-low: #4cc894;
+        --ray-high: #ff7a5c;
+        --good: #4cc894;
+        --bad: #ff7a5c;
+        --wl-f: #6aa0ff;
+        --wl-d: #e8c14a;
+        --wl-c: #ff7a5c;
+        --off-axis: #b98cf0;
+    }
+}
+:root[data-theme="dark"] {
+    --bg: #161714; --panel: #1f201d; --text: #ecebe6; --muted: #9b9a93; --line: #3a3a35;
+    --accent: #6aa0ff; --lens: rgba(110, 160, 230, 0.25); --lens-edge: #7fb0ec;
+    --ray-low: #4cc894; --ray-high: #ff7a5c; --good: #4cc894; --bad: #ff7a5c;
+    --wl-f: #6aa0ff; --wl-d: #e8c14a; --wl-c: #ff7a5c; --off-axis: #b98cf0;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Noto Sans KR", sans-serif;
+}
+main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 16px;
+}
+header { grid-column: 1 / -1; }
+h1 { margin: 0 0 4px; font-size: 22px; }
+h2 { margin: 0 0 10px; font-size: 15px; }
+.sub { margin: 0; color: var(--muted); font-size: 14px; }
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+}
+.column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.param { margin-bottom: 12px; }
+.param label { display: flex; justify-content: space-between; font-size: 14px; }
+.param input[type="range"] { width: 100%; accent-color: var(--accent); }
+.param input[type="number"] {
+    width: 84px; text-align: right; font: inherit; font-size: 13px;
+    background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px;
+}
+.param select {
+    width: 100%; font: inherit; font-size: 13px; margin-top: 4px; padding: 3px 4px;
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px;
+}
+.hint { color: var(--muted); font-size: 12px; }
+button {
+    font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 6px;
+    border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; padding: 9px; }
+button:disabled { opacity: 0.5; cursor: default; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.check { display: flex; gap: 6px; align-items: center; font-size: 14px; margin: 6px 0; }
+canvas { width: 100%; display: block; }
+#lensCanvas { height: 300px; }
+.plots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.plots canvas { height: 220px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+#lensInfo { font-size: 14px; margin-top: 8px; overflow-wrap: anywhere; }
+#inverseResult { font-size: 14px; margin-top: 10px; overflow-wrap: anywhere; }
+#inverseResult button { margin-top: 6px; }
+.bad { color: var(--bad); }
+.bar { display: grid; grid-template-columns: 34px 1fr 52px; gap: 6px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bar i { display: block; height: 8px; background: var(--accent); border-radius: 4px; }
+.bar span:last-child { text-align: right; color: var(--muted); }
+@media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    .plots { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>렌즈 수차 실험실</h1>
+        <p class="sub">UniCAC 데이터셋의 실제 카메라 렌즈 1,068개를 보고, 외부 라벨(RMS 스폿·왜곡·주변광량)로 학습한 MLP로 수차를 예측하고 렌즈 매수를 역설계합니다.</p>
+    </header>
+
+    <div class="column">
+        <section class="panel">
+            <h2>실제 렌즈 선택 <span class="hint" id="lensCount"></span></h2>
+            <div class="row">
+                <select id="splitFilter" style="flex:1">
+                    <option value="all">전체</option><option value="train">학습 873</option>
+                    <option value="val">검증 75</option><option value="test">테스트 120</option>
+                </select>
+                <select id="pieceFilter" style="flex:1">
+                    <option value="all">모든 매수</option><option value="1">1장</option><option value="2">2장</option>
+                    <option value="3">3장</option><option value="4">4장</option><option value="5">5장</option><option value="6">6장</option>
+                </select>
+            </div>
+            <div class="param"><select id="lensSelect"></select></div>
+            <div class="row">
+                <button id="prevLens">이전</button>
+                <button id="nextLens">다음</button>
+            </div>
+            <div id="lensInfo"></div>
+        </section>
+
+        <section class="panel">
+            <h2>사양 바꿔보기 (MLP 예측)</h2>
+            <div class="hint" style="margin-bottom:8px">선택한 렌즈에서 일부 특징만 바꿨을 때 MLP가 예측하는 수차입니다. 결과는 표의 마지막 열에 나옵니다. 실제 렌즈에 없는 조합일수록 예측을 믿기 어렵고, 실제 렌즈의 값 범위를 벗어난 예측은 빨간색으로 표시합니다.</div>
+            <div id="whatIf"></div>
+            <button id="resetWhatIf">원래 렌즈로 되돌리기</button>
+        </section>
+
+        <section class="panel">
+            <h2>AI 역설계 (목표 수차 → 렌즈 매수)</h2>
+            <div class="param"><label><span>화각 (°)</span><select id="inv_fov" style="width:90px"><option>20</option><option>30</option><option>40</option></select></label></div>
+            <div class="param"><label><span>F수</span><select id="inv_fnum" style="width:90px"><option>2</option><option>3</option><option>4</option></select></label></div>
+            <div class="param"><label><span>전장 (mm)</span><select id="inv_ttl" style="width:90px"><option>33.4</option><option>48.5</option><option>76.9</option></select></label></div>
+            <div class="param"><label><span>목표 RMS 스폿</span><input type="number" id="inv_rms_spot" step="0.005" min="0.02" max="0.25"></label></div>
+            <div class="param"><label><span>목표 왜곡 (비율)</span><input type="number" id="inv_distortion" step="0.01" min="-0.3" max="0.1"></label></div>
+            <div class="param"><label><span>목표 주변광량</span><input type="number" id="inv_relative_illumination" step="0.05" min="0" max="1"></label></div>
+            <div class="row">
+                <button id="loadTarget">선택 렌즈 값 불러오기</button>
+                <button id="inverseDesign" class="primary" style="width:auto;flex:1">렌즈 매수 추천</button>
+            </div>
+            <div class="hint" id="inverseScore" style="margin-top:6px"></div>
+            <div id="inverseResult"></div>
+        </section>
+    </div>
+
+    <div class="column">
+        <section class="panel">
+            <h2>렌즈 단면 (Zemax 처방)</h2>
+            <canvas id="lensCanvas"></canvas>
+            <div class="hint">곡률·간격·반구경·코닉·비구면 계수로 그린 실제 처방입니다. 가로·세로 축척이 같습니다.</div>
+        </section>
+
+        <div class="plots">
+            <section class="panel">
+                <h2>왜곡 곡선 (외부 라벨)</h2>
+                <canvas id="distortionCanvas"></canvas>
+                <div class="hint">화각별 실제 상 높이 ÷ 근축 상 높이 − 1</div>
+            </section>
+            <section class="panel">
+                <h2>주변광량 곡선 (외부 라벨)</h2>
+                <canvas id="illuminationCanvas"></canvas>
+                <div class="hint">화각별 상대 조도 (중심 = 1)</div>
+            </section>
+        </div>
+
+        <section class="panel">
+            <h2>수차 지표</h2>
+            <table>
+                <thead>
+                    <tr><th>지표</th><th>UniCAC 라벨</th><th>MLP 예측</th><th>예측 오차</th><th>바꾼 사양 예측</th></tr>
+                </thead>
+                <tbody id="metrics"></tbody>
+            </table>
+            <div class="hint" id="modelScore" style="margin-top:6px"></div>
+        </section>
+    </div>
+</main>
+
+<script src="lens_library.js"></script>
+<script src="mlp_weights.js"></script>
+<script src="inverse_weights.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Core numerical computing and visualization
+numpy>=1.26
+matplotlib>=3.8
+
+# Testing
+pytest>=8.0

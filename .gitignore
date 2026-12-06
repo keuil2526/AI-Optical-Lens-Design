@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Generated data and outputs
+datasets/raw/*
+datasets/processed/*
+results/*
+
+# Logs
+*.log
+
+# UniCAC data (no license on the dataset card; rebuilt by experiments.02)
+web/lens_library.js
